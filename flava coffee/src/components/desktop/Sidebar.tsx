@@ -35,7 +35,7 @@ export function Sidebar() {
         />
       </div>
         <div>
-          <p className="text-sm font-semibold text-ink">Flava testing 23</p>
+          <p className="text-sm font-semibold text-ink">Flava</p>
           <p className="text-[11px] text-muted">Coffee Operations</p>
         </div>
       </div>
