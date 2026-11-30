@@ -155,7 +155,7 @@ export function DesktopWarehouses() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard label="Warehouses" value={String(warehouseList.length)} hint="active hubs" />
         <StatCard label="Bags in Stock" value={String(totalBags)} hint="across all sites" />
         <StatCard
@@ -167,7 +167,6 @@ export function DesktopWarehouses() {
               : 'set a bag capacity'
           }
         />
-        <StatCard label="Inventory Value" value="PKR 95.9M" hint="all warehouses" />
       </div>
 
       <Panel>

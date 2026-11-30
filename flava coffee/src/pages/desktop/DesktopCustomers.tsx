@@ -92,7 +92,7 @@ export function DesktopCustomers() {
     <div>
       <PageHeader
         title="Customers"
-        subtitle="B2B accounts, credit exposure, and buying contacts."
+        subtitle="B2B accounts and buying contacts."
         action={
           <PrimaryButton onClick={openCreate}>
             <Plus className="h-4 w-4" />
@@ -107,9 +107,21 @@ export function DesktopCustomers() {
           value={String(customerList.filter((c) => c.status === 'Active').length)}
           hint={`of ${customerList.length} total`}
         />
-        <StatCard label="Credit Book" value="PKR 24.5M" hint="approved limits" />
-        <StatCard label="Outstanding" value="PKR 2.35M" hint="open receivables" />
-        <StatCard label="Orders YTD" value="229" hint="across all cities" />
+        <StatCard
+          label="On Hold"
+          value={String(customerList.filter((c) => c.status === 'On Hold').length)}
+          hint="paused accounts"
+        />
+        <StatCard
+          label="Cities"
+          value={String(new Set(customerList.map((c) => c.city)).size)}
+          hint="where accounts buy"
+        />
+        <StatCard
+          label="Orders YTD"
+          value={String(customerList.reduce((sum, customer) => sum + customer.ordersYtd, 0))}
+          hint="across all cities"
+        />
       </div>
 
       <Panel>

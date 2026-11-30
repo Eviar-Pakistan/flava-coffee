@@ -105,6 +105,7 @@ export type StockLog = {
   location: string
   party: string
   direction: 'Inbound' | 'Outbound'
+  date: string
 }
 
 export type Settings = {
@@ -164,6 +165,8 @@ function seedOrders(): OrderRecord[] {
 }
 
 function seedLogs(): StockLog[] {
+  const inboundDates = ['28 Nov 2026', '16 Nov 2026', '20 Oct 2026', '6 Oct 2026']
+  const outboundDates = ['27 Nov 2026', '12 Nov 2026', '24 Oct 2026', '4 Oct 2026']
   const inbound = desktopInventory.slice(0, 4).map((item, index) => ({
     logId: `IN-${880 + index}`,
     product: item.product,
@@ -171,6 +174,7 @@ function seedLogs(): StockLog[] {
     location: item.location,
     party: 'Import — Karachi Port',
     direction: 'Inbound' as const,
+    date: inboundDates[index],
   }))
   const outbound = desktopInventory.slice(0, 4).map((item, index) => ({
     logId: `OUT-${880 + index}`,
@@ -179,6 +183,7 @@ function seedLogs(): StockLog[] {
     location: item.location,
     party: 'Transfer / Dispatch',
     direction: 'Outbound' as const,
+    date: outboundDates[index],
   }))
   return [...inbound, ...outbound]
 }
@@ -292,6 +297,15 @@ function hydrateOrders(orders: OrderRecord[]) {
   })
 }
 
+function hydrateLogs(logs: StockLog[]) {
+  const seeded = new Map(seedLogs().map((log) => [log.logId, log]))
+  return logs.map((log) => {
+    const seed = seeded.get(log.logId)
+    if (seed) return { ...log, date: seed.date }
+    return { ...log, date: log.date || displayDate() }
+  })
+}
+
 function loadData(): OpsData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -307,6 +321,7 @@ function loadData(): OpsData {
       ...loaded,
       warehouses: loaded.warehouses.map(normalizeWarehouse),
       orders: hydrateOrders(loaded.orders),
+      stockLogs: hydrateLogs(loaded.stockLogs),
     }
   } catch {
     return defaultData()
@@ -496,7 +511,11 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setData((current) => {
       const migrated = migrateDates(current)
-      const next = { ...migrated, orders: hydrateOrders(migrated.orders) }
+      const next = {
+        ...migrated,
+        orders: hydrateOrders(migrated.orders),
+        stockLogs: hydrateLogs(migrated.stockLogs),
+      }
       return JSON.stringify(next) === JSON.stringify(current) ? current : next
     })
   }, [])
@@ -758,6 +777,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
                 location: `${site.city} (${site.code})`,
                 party: `Stock added at ${site.name}`,
                 direction: 'Inbound' as const,
+                date: displayDate(),
               },
               ...current.stockLogs,
             ],
@@ -856,6 +876,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
               location: from,
               party: `Transfer to ${to}`,
               direction: 'Outbound',
+              date: displayDate(),
             },
             {
               logId: inId,
@@ -864,6 +885,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
               location: to,
               party: `Transfer from ${from}`,
               direction: 'Inbound',
+              date: displayDate(),
             },
             ...current.stockLogs,
           ]

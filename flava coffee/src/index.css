@@ -46,3 +46,18 @@ body {
 .safe-bottom {
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
+
+@keyframes flava-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.flava-swap {
+  animation: flava-swap 0.45s ease;
+}

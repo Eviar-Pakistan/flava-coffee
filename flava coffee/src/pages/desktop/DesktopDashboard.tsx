@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react'
 import { CityPerformanceChart, OrdersTrendChart } from '../../components/charts/Charts'
 import { StatusBadge } from '../../components/desktop/StatusBadge'
 import { PageHeader, Panel, SelectField, StatCard } from '../../components/desktop/ui'
-import { ordersTrend } from '../../data/mockData'
 import {
+  currentDate,
   displayDate,
   matchesDateRange,
   orderDue,
   orderTiming,
+  parseDisplayDate,
   stockWarehouseCode,
   useOps,
   type OrderRecord,
@@ -140,6 +141,61 @@ export function DesktopDashboard() {
     }))
     .filter((item) => city === 'All Cities' || item.city === city)
 
+  const trend = useMemo(() => {
+    const today = currentDate()
+    const buckets: { label: string; start: Date; end: Date }[] = []
+    if (dateRange === 'Last 7 days' || dateRange === 'Last 30 days') {
+      const days = dateRange === 'Last 7 days' ? 7 : 30
+      for (let offset = days; offset >= 0; offset -= 1) {
+        const day = new Date(today)
+        day.setDate(today.getDate() - offset)
+        buckets.push({ label: displayDate(day).replace(` ${day.getFullYear()}`, ''), start: day, end: day })
+      }
+    } else if (dateRange === 'This quarter') {
+      const startMonth = Math.floor(today.getMonth() / 3) * 3
+      for (let month = startMonth; month <= today.getMonth(); month += 1) {
+        buckets.push({
+          label: displayDate(new Date(today.getFullYear(), month, 1)).split(' ')[1],
+          start: new Date(today.getFullYear(), month, 1),
+          end: new Date(today.getFullYear(), month + 1, 0),
+        })
+      }
+    } else {
+      const dated = orders
+        .map((order) => parseDisplayDate(order.date))
+        .filter((date): date is Date => date !== null)
+        .sort((left, right) => left.getTime() - right.getTime())
+      if (dated.length > 0) {
+        const cursor = new Date(dated[0].getFullYear(), dated[0].getMonth(), 1)
+        const last = new Date(today.getFullYear(), today.getMonth(), 1)
+        while (cursor <= last) {
+          buckets.push({
+            label: displayDate(cursor).split(' ')[1],
+            start: new Date(cursor),
+            end: new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0),
+          })
+          cursor.setMonth(cursor.getMonth() + 1)
+        }
+      }
+    }
+    return buckets.map((bucket) => ({
+      month: bucket.label,
+      orders: orders.filter((order) => {
+        const parsed = parseDisplayDate(order.date)
+        if (!parsed) return false
+        const start = new Date(bucket.start.getFullYear(), bucket.start.getMonth(), bucket.start.getDate())
+        const end = new Date(bucket.end.getFullYear(), bucket.end.getMonth(), bucket.end.getDate(), 23, 59, 59)
+        return parsed >= start && parsed <= end
+      }).length,
+    }))
+  }, [orders, dateRange])
+
+  const recentOrders = [...orders].sort((left, right) => {
+    const leftTime = parseDisplayDate(left.date)?.getTime() ?? 0
+    const rightTime = parseDisplayDate(right.date)?.getTime() ?? 0
+    return rightTime - leftTime
+  })
+
   return (
     <div>
       <PageHeader
@@ -203,29 +259,39 @@ export function DesktopDashboard() {
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Panel className="p-5">
           <h2 className="text-sm font-semibold text-ink">Orders Trend</h2>
-          <p className="mt-1 text-xs text-muted">Total orders Nov–Apr</p>
+          <p className="mt-1 text-xs text-muted">Orders in {dateRange.toLowerCase()}</p>
           <div className="mt-4">
-            <OrdersTrendChart data={ordersTrend} />
+            {trend.length === 0 ? (
+              <p className="py-16 text-center text-sm text-muted">No orders in this filter.</p>
+            ) : (
+              <OrdersTrendChart data={trend} />
+            )}
           </div>
         </Panel>
         <Panel>
           <div className="border-b border-border px-5 py-4">
             <h2 className="text-sm font-semibold text-ink">Recent Orders</h2>
-            <p className="mt-1 text-xs text-muted">Latest activity across cities</p>
+            <p className="mt-1 text-xs text-muted">
+              {recentOrders.length} orders in {dateRange.toLowerCase()}
+            </p>
           </div>
-          <ul className="divide-y divide-border">
-            {data.orders.slice(0, 5).map((order) => (
-              <li key={order.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">{order.id}</p>
-                  <p className="truncate text-xs text-muted">
-                    {order.customer} · {order.city}
-                  </p>
-                </div>
-                <StatusBadge status={order.status} />
-              </li>
-            ))}
-          </ul>
+          {recentOrders.length === 0 ? (
+            <p className="px-5 py-8 text-sm text-muted">No orders in this filter.</p>
+          ) : (
+            <ul key={dateRange} className="flava-swap max-h-80 divide-y divide-border overflow-y-auto">
+              {recentOrders.map((order) => (
+                <li key={order.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">{order.id}</p>
+                    <p className="truncate text-xs text-muted">
+                      {order.customer} · {order.city} · {order.date}
+                    </p>
+                  </div>
+                  <StatusBadge status={order.status} />
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       </div>
 

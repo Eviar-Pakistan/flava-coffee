@@ -189,7 +189,9 @@ export function OrdersTrendChart({ data }: { data: TrendPoint[] }) {
               borderWidth: 2.5,
               tension: 0.35,
               fill: true,
-              pointRadius: 4,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              pointHitRadius: 12,
               pointBackgroundColor: '#2563eb',
             },
           ],
@@ -197,18 +199,19 @@ export function OrdersTrendChart({ data }: { data: TrendPoint[] }) {
         options={{
           responsive: true,
           maintainAspectRatio: false,
+          animation: { duration: 650, easing: 'easeInOutCubic' },
           plugins: { legend: { display: false } },
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: '#6b7280', font: { size: 12 } },
+              ticks: { color: '#6b7280', font: { size: 12 }, maxTicksLimit: 8 },
             },
             y: {
-              min: 280,
-              max: 450,
+              beginAtZero: true,
+              grace: '20%',
               grid: { color: '#e5e7eb' },
               border: { display: false },
-              ticks: { color: '#6b7280', font: { size: 12 } },
+              ticks: { color: '#6b7280', font: { size: 12 }, precision: 0 },
             },
           },
         }}
