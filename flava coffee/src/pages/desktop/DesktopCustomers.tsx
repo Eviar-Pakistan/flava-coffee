@@ -12,17 +12,13 @@ import {
   SearchInput,
   SelectField,
   StatCard,
-  Tabs,
 } from '../../components/desktop/ui'
 import type { EntityStatus } from '../../data/mockData'
 import { paginate, useOps, type CustomerRecord } from '../../store/OpsProvider'
 
-const tabs = ['Customers', 'Credit Terms', 'Contacts']
-
 export function DesktopCustomers() {
   const { data, addCustomer, updateCustomer, deleteCustomer } = useOps()
   const customerList = data.customers
-  const [activeTab, setActiveTab] = useState('Customers')
   const [city, setCity] = useState('All Cities')
   const [status, setStatus] = useState('All Status')
   const [query, setQuery] = useState('')
@@ -117,10 +113,6 @@ export function DesktopCustomers() {
       </div>
 
       <Panel>
-        <div className="px-4 pt-2">
-          <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} />
-        </div>
-
         <div className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-4">
           <SelectField
             label="City"
@@ -144,8 +136,6 @@ export function DesktopCustomers() {
           </div>
         </div>
 
-        {activeTab === 'Customers' ? (
-          <>
             <DataTable
               rows={paged.slice}
               rowKey={(row) => row.id}
@@ -174,6 +164,8 @@ export function DesktopCustomers() {
                 },
                 { key: 'city', header: 'City', render: (row) => row.city },
                 { key: 'contact', header: 'Contact', render: (row) => row.contact },
+                { key: 'phone', header: 'Phone', render: (row) => row.phone },
+                { key: 'limit', header: 'Credit Limit', render: (row) => row.creditLimit },
                 {
                   key: 'orders',
                   header: 'Orders YTD',
@@ -225,50 +217,6 @@ export function DesktopCustomers() {
               total={paged.total}
               onPage={setPage}
             />
-          </>
-        ) : activeTab === 'Credit Terms' ? (
-          <DataTable
-            rows={filtered}
-            rowKey={(row) => row.id}
-            columns={[
-              {
-                key: 'name',
-                header: 'Customer',
-                render: (row) => <span className="font-semibold">{row.name}</span>,
-              },
-              {
-                key: 'limit',
-                header: 'Credit Limit',
-                render: (row) => row.creditLimit,
-              },
-              {
-                key: 'out',
-                header: 'Outstanding',
-                render: (row) => row.outstanding,
-              },
-              {
-                key: 'status',
-                header: 'Account Status',
-                render: (row) => <StatusBadge status={row.status} />,
-              },
-            ]}
-          />
-        ) : (
-          <DataTable
-            rows={filtered}
-            rowKey={(row) => row.id}
-            columns={[
-              {
-                key: 'name',
-                header: 'Customer',
-                render: (row) => <span className="font-semibold">{row.name}</span>,
-              },
-              { key: 'contact', header: 'Primary Contact', render: (row) => row.contact },
-              { key: 'phone', header: 'Phone', render: (row) => row.phone },
-              { key: 'city', header: 'City', render: (row) => row.city },
-            ]}
-          />
-        )}
       </Panel>
 
       <Modal

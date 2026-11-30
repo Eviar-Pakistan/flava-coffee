@@ -14,7 +14,7 @@ const links = [
   {
     to: '/invoice',
     label: 'Invoice & Billing',
-    hint: 'Invoices, receipts, payments',
+    hint: 'Invoices and delivery challans',
     icon: FileText,
   },
   {
@@ -26,7 +26,7 @@ const links = [
   {
     to: '/warehouses',
     label: 'Warehouses',
-    hint: 'Capacity and operators',
+    hint: 'Stock and utilization',
     icon: Warehouse,
   },
   {

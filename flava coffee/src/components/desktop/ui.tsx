@@ -14,10 +14,10 @@ export function StatCard({
   trendUp?: boolean
 }) {
   return (
-    <div className="rounded-xl border border-border bg-white p-5 shadow-sm">
+    <div className="flex h-full flex-col rounded-xl border border-border bg-white p-5 shadow-sm">
       <p className="text-sm font-medium text-muted">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>
-      <div className="mt-2 flex items-center gap-2 text-xs">
+      <div className="mt-auto flex items-center gap-2 pt-2 text-xs">
         {trend ? (
           <span className={`font-semibold ${trendUp ? 'text-emerald-600' : 'text-rose-600'}`}>
             {trend}

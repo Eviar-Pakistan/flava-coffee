@@ -142,13 +142,6 @@ export function CityPerformanceChart({ data }: { data: CityPoint[] }) {
             {
               label: 'Orders',
               data: data.map((d) => d.orders),
-              backgroundColor: '#93c5fd',
-              borderRadius: 4,
-              barPercentage: 0.7,
-            },
-            {
-              label: 'Revenue (M)',
-              data: data.map((d) => d.revenue),
               backgroundColor: '#2563eb',
               borderRadius: 4,
               barPercentage: 0.7,

@@ -48,53 +48,58 @@ export const cityPerformance = [
 
 export const mobileOrders = [
   {
-    id: 'ORD-2025-0435',
+    id: 'ORD-2026-0435',
     customer: 'Brew & Co.',
     city: 'Karachi',
     amount: 'PKR 1,240,000',
-    date: '15 Apr 2025',
+    date: '20 Oct 2026',
+    requiredBy: '15 Oct 2026',
     status: 'Pending' as OrderStatus,
   },
   {
-    id: 'ORD-2025-0434',
+    id: 'ORD-2026-0434',
     customer: 'Bean House',
     city: 'Lahore',
     amount: 'PKR 860,000',
-    date: '15 Apr 2025',
+    date: '12 Oct 2026',
+    requiredBy: '18 Oct 2026',
     status: 'Approved' as OrderStatus,
   },
   {
-    id: 'ORD-2025-0433',
+    id: 'ORD-2026-0433',
     customer: 'Roast Lab PK',
     city: 'Islamabad',
     amount: 'PKR 720,500',
-    date: '14 Apr 2025',
+    date: '8 Oct 2026',
+    requiredBy: '5 Oct 2026',
     status: 'In Process' as OrderStatus,
   },
   {
-    id: 'ORD-2025-0432',
+    id: 'ORD-2026-0432',
     customer: 'Urban Grind',
     city: 'Karachi',
     amount: 'PKR 520,000',
-    date: '14 Apr 2025',
-    status: 'Approved' as OrderStatus,
+    date: '22 Oct 2026',
+    requiredBy: '28 Oct 2026',
+    status: 'Delivered' as OrderStatus,
   },
   {
-    id: 'ORD-2025-0431',
+    id: 'ORD-2026-0431',
     customer: 'Morning Cup',
     city: 'Lahore',
     amount: 'PKR 395,000',
-    date: '13 Apr 2025',
+    date: '3 Oct 2026',
+    requiredBy: '10 Oct 2026',
     status: 'Pending' as OrderStatus,
   },
 ]
 
 export const orderDetail = {
-  id: 'ORD-2025-0435',
+  id: 'ORD-2026-0435',
   customer: 'Brew & Co.',
   city: 'Karachi',
-  date: '15 Apr 2025',
-  delivery: '18 Apr 2025',
+  date: '20 Oct 2026',
+  delivery: '28 Oct 2026',
   amount: 'PKR 1,240,000',
   items: [
     {
@@ -204,7 +209,7 @@ export const inventoryItems = [
 export const dispatches = [
   {
     id: 'DSP-8821',
-    orderId: 'ORD-2025-0430',
+    orderId: 'ORD-2026-0430',
     customer: 'Brew & Co.',
     city: 'Karachi',
     status: 'In Transit' as DispatchStatus,
@@ -212,7 +217,7 @@ export const dispatches = [
   },
   {
     id: 'DSP-8820',
-    orderId: 'ORD-2025-0428',
+    orderId: 'ORD-2026-0428',
     customer: 'Bean House',
     city: 'Lahore',
     status: 'Preparing' as DispatchStatus,
@@ -220,7 +225,7 @@ export const dispatches = [
   },
   {
     id: 'DSP-8819',
-    orderId: 'ORD-2025-0425',
+    orderId: 'ORD-2026-0425',
     customer: 'Roast Lab PK',
     city: 'Islamabad',
     status: 'Delivered' as DispatchStatus,
@@ -228,7 +233,7 @@ export const dispatches = [
   },
   {
     id: 'DSP-8818',
-    orderId: 'ORD-2025-0422',
+    orderId: 'ORD-2026-0422',
     customer: 'Urban Grind',
     city: 'Karachi',
     status: 'In Transit' as DispatchStatus,
@@ -237,12 +242,12 @@ export const dispatches = [
 ]
 
 export const invoiceDetail = {
-  id: 'INV-2025-1092',
+  id: 'INV-2026-1092',
   status: 'Paid',
   customer: 'Brew & Co.',
   tin: 'TIN-39201847',
-  invoiceDate: '12 Apr 2025',
-  dueDate: '19 Apr 2025',
+  invoiceDate: '27 Nov 2026',
+  dueDate: '28 Nov 2026',
   items: [
     { product: 'Ethiopia Yirgacheffe', qty: 20, unit: 24000, amount: 480000 },
     { product: 'Colombia Supremo', qty: 16, unit: 22500, amount: 360000 },
@@ -252,7 +257,7 @@ export const invoiceDetail = {
   taxRate: 8,
   tax: 99200,
   total: 1339200,
-  paymentDate: '14 Apr 2025',
+  paymentDate: '29 Nov 2026',
   paymentMethod: 'Bank Transfer',
 }
 
@@ -316,7 +321,8 @@ export const desktopOrders = [
     city: 'Karachi',
     amount: 'PKR 485,000',
     status: 'Pending' as OrderStatus,
-    date: '15 Apr 2025',
+    date: '29 Nov 2026',
+    requiredBy: '24 Nov 2026',
   },
   {
     id: 'ORD-2840',
@@ -324,7 +330,8 @@ export const desktopOrders = [
     city: 'Lahore',
     amount: 'PKR 312,500',
     status: 'Approved' as OrderStatus,
-    date: '15 Apr 2025',
+    date: '26 Nov 2026',
+    requiredBy: '25 Nov 2026',
   },
   {
     id: 'ORD-2839',
@@ -332,7 +339,8 @@ export const desktopOrders = [
     city: 'Islamabad',
     amount: 'PKR 278,000',
     status: 'In Process' as OrderStatus,
-    date: '14 Apr 2025',
+    date: '27 Nov 2026',
+    requiredBy: '25 Nov 2026',
   },
   {
     id: 'ORD-2838',
@@ -340,7 +348,8 @@ export const desktopOrders = [
     city: 'Karachi',
     amount: 'PKR 520,000',
     status: 'Dispatched' as OrderStatus,
-    date: '14 Apr 2025',
+    date: '14 Nov 2026',
+    requiredBy: '21 Nov 2026',
   },
   {
     id: 'ORD-2837',
@@ -348,7 +357,8 @@ export const desktopOrders = [
     city: 'Lahore',
     amount: 'PKR 195,000',
     status: 'Picked' as OrderStatus,
-    date: '13 Apr 2025',
+    date: '13 Nov 2026',
+    requiredBy: '20 Nov 2026',
   },
   {
     id: 'ORD-2836',
@@ -356,7 +366,8 @@ export const desktopOrders = [
     city: 'Islamabad',
     amount: 'PKR 410,000',
     status: 'Delivered' as OrderStatus,
-    date: '13 Apr 2025',
+    date: '28 Nov 2026',
+    requiredBy: '29 Nov 2026',
   },
   {
     id: 'ORD-2835',
@@ -364,7 +375,8 @@ export const desktopOrders = [
     city: 'Karachi',
     amount: 'PKR 665,000',
     status: 'Invoiced' as OrderStatus,
-    date: '12 Apr 2025',
+    date: '12 Nov 2026',
+    requiredBy: '18 Nov 2026',
   },
   {
     id: 'ORD-2834',
@@ -372,7 +384,8 @@ export const desktopOrders = [
     city: 'Lahore',
     amount: 'PKR 248,000',
     status: 'Approved' as OrderStatus,
-    date: '12 Apr 2025',
+    date: '18 Nov 2026',
+    requiredBy: '22 Nov 2026',
   },
 ]
 
@@ -451,7 +464,7 @@ export const desktopInvoices = [
     orderId: 'ORD-2835',
     customer: 'Coffee Collective',
     city: 'Karachi',
-    date: '12 Apr 2025',
+    date: '27 Nov 2026',
     amount: 'PKR 665,000',
     status: 'Paid' as InvoiceStatus,
   },
@@ -460,7 +473,7 @@ export const desktopInvoices = [
     orderId: 'ORD-2832',
     customer: 'Bean & Brew Co.',
     city: 'Lahore',
-    date: '11 Apr 2025',
+    date: '26 Nov 2026',
     amount: 'PKR 390,000',
     status: 'Partially Paid' as InvoiceStatus,
   },
@@ -469,7 +482,7 @@ export const desktopInvoices = [
     orderId: 'ORD-2828',
     customer: 'Café Aroma',
     city: 'Karachi',
-    date: '10 Apr 2025',
+    date: '25 Nov 2026',
     amount: 'PKR 455,000',
     status: 'Unpaid' as InvoiceStatus,
   },
@@ -478,7 +491,7 @@ export const desktopInvoices = [
     orderId: 'ORD-2821',
     customer: 'Roast House PK',
     city: 'Islamabad',
-    date: '05 Apr 2025',
+    date: '20 Nov 2026',
     amount: 'PKR 278,000',
     status: 'Overdue' as InvoiceStatus,
   },
@@ -487,7 +500,7 @@ export const desktopInvoices = [
     orderId: 'ORD-2819',
     customer: 'Urban Grind',
     city: 'Karachi',
-    date: '04 Apr 2025',
+    date: '19 Nov 2026',
     amount: 'PKR 520,000',
     status: 'Paid' as InvoiceStatus,
   },
@@ -496,7 +509,7 @@ export const desktopInvoices = [
     orderId: 'ORD-2815',
     customer: 'Morning Cup Ltd',
     city: 'Lahore',
-    date: '02 Apr 2025',
+    date: '17 Nov 2026',
     amount: 'PKR 195,000',
     status: 'Partially Paid' as InvoiceStatus,
   },
@@ -798,7 +811,7 @@ export const reportSummary = [
     value: 'PKR 48.6M',
     change: '+18%',
     up: true,
-    detail: 'Apr 2025 vs Mar 2025',
+    detail: 'Oct 2026 vs Sep 2026',
   },
   {
     title: 'Order Fulfillment',
@@ -854,7 +867,7 @@ export const receiptList = [
     customer: 'Coffee Collective',
     amount: 'PKR 665,000',
     method: 'Bank Transfer',
-    date: '14 Apr 2025',
+    date: '29 Nov 2026',
   },
   {
     id: 'RCP-440',
@@ -862,7 +875,7 @@ export const receiptList = [
     customer: 'Urban Grind',
     amount: 'PKR 520,000',
     method: 'Bank Transfer',
-    date: '06 Apr 2025',
+    date: '21 Nov 2026',
   },
   {
     id: 'RCP-439',
@@ -870,7 +883,7 @@ export const receiptList = [
     customer: 'Brew & Co.',
     amount: 'PKR 310,000',
     method: 'Cheque',
-    date: '01 Apr 2025',
+    date: '16 Nov 2026',
   },
 ]
 
@@ -881,7 +894,7 @@ export const paymentList = [
     amount: 'PKR 195,000',
     toward: 'INV-1091',
     status: 'Partially Paid' as InvoiceStatus,
-    date: '11 Apr 2025',
+    date: '26 Nov 2026',
   },
   {
     id: 'PAY-770',
@@ -889,7 +902,7 @@ export const paymentList = [
     amount: 'PKR 95,000',
     toward: 'INV-1087',
     status: 'Partially Paid' as InvoiceStatus,
-    date: '03 Apr 2025',
+    date: '18 Nov 2026',
   },
   {
     id: 'PAY-769',
@@ -897,6 +910,6 @@ export const paymentList = [
     amount: 'PKR 665,000',
     toward: 'INV-1092',
     status: 'Paid' as InvoiceStatus,
-    date: '14 Apr 2025',
+    date: '29 Nov 2026',
   },
 ]

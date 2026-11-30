@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Field, Modal, fieldClass } from '../../components/Modal'
 import { RowMenu } from '../../components/RowMenu'
@@ -13,16 +13,19 @@ import {
   SelectField,
   Tabs,
 } from '../../components/desktop/ui'
-import type { OrderStatus } from '../../data/mockData'
+import type { InvoiceStatus, OrderStatus } from '../../data/mockData'
 import {
+  currentDate,
+  displayDate,
   matchesDateRange,
   money,
+  orderDue,
   paginate,
   useOps,
   type OrderRecord,
 } from '../../store/OpsProvider'
 
-const tabs = ['Orders', 'Create Order', 'Approvals', 'Dispatches']
+const tabs = ['Orders', 'Invoices', 'Delivery Challans']
 const statuses: OrderStatus[] = [
   'Pending',
   'Approved',
@@ -33,13 +36,18 @@ const statuses: OrderStatus[] = [
   'Delivered',
   'Invoiced',
 ]
+const invoiceStatuses: InvoiceStatus[] = ['Paid', 'Partially Paid', 'Unpaid', 'Overdue']
 
-const emptyDraft = {
-  customer: '',
-  city: 'Karachi',
-  amount: '',
-  note: '',
-  status: 'Pending' as OrderStatus,
+function approvalLabel(status: OrderStatus) {
+  if (status === 'Rejected') return 'Rejected'
+  if (status === 'Pending') return 'Pending'
+  return 'Approved'
+}
+
+function toDisplay(iso: string) {
+  const [year, month, day] = iso.split('-').map(Number)
+  if (!year || !month || !day) return iso
+  return displayDate(new Date(year, month - 1, day))
 }
 
 export function DesktopSales() {
@@ -48,6 +56,9 @@ export function DesktopSales() {
     addOrder,
     updateOrder,
     deleteOrder,
+    addInvoice,
+    updateInvoice,
+    deleteInvoice,
     salesQuery,
     setSalesQuery,
   } = useOps()
@@ -57,17 +68,43 @@ export function DesktopSales() {
   const [dateRange, setDateRange] = useState('Last 30 days')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [creating, setCreating] = useState(false)
   const [customer, setCustomer] = useState(data.customers[0]?.name ?? '')
   const [orderCity, setOrderCity] = useState('Karachi')
-  const [bags, setBags] = useState('')
   const [amount, setAmount] = useState('')
+  const [requiredBy, setRequiredBy] = useState(() => {
+    const date = currentDate()
+    date.setDate(date.getDate() + 7)
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${date.getFullYear()}-${month}-${day}`
+  })
+  const [lines, setLines] = useState([{ product: data.desktopInventory[0]?.product ?? '', bags: '10' }])
   const [editing, setEditing] = useState<OrderRecord | null>(null)
-  const [draft, setDraft] = useState(emptyDraft)
+  const [draft, setDraft] = useState({
+    customer: '',
+    city: 'Karachi',
+    amount: '',
+    status: 'Pending' as OrderStatus,
+  })
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null)
+  const [invoiceDraft, setInvoiceDraft] = useState({
+    customer: data.customers[0]?.name ?? '',
+    city: 'Karachi',
+    orderId: '',
+    amount: '',
+    status: 'Unpaid' as InvoiceStatus,
+  })
   const [formError, setFormError] = useState('')
 
   const cities = useMemo(
     () => Array.from(new Set(['Karachi', 'Lahore', 'Islamabad', ...data.warehouses.map((w) => w.city)])),
     [data.warehouses],
+  )
+  const products = useMemo(
+    () => Array.from(new Set(data.desktopInventory.map((item) => item.product))).sort(),
+    [data.desktopInventory],
   )
 
   useEffect(() => {
@@ -92,11 +129,38 @@ export function DesktopSales() {
   }, [data.orders, status, city, dateRange, query])
 
   const paged = paginate(filtered, page)
+  const invoicePage = paginate(
+    data.invoices.filter((invoice) => {
+      const q = query.toLowerCase()
+      return (
+        !q ||
+        invoice.id.toLowerCase().includes(q) ||
+        invoice.customer.toLowerCase().includes(q) ||
+        invoice.orderId.toLowerCase().includes(q)
+      )
+    }),
+    page,
+  )
+  const challans = data.invoices.map((invoice, index) => ({
+    id: `DN-${820 + index}`,
+    orderId: invoice.orderId,
+    customer: invoice.customer,
+    city: invoice.city,
+    date: invoice.date,
+    status: (index % 2 === 0 ? 'Delivered' : 'Dispatched') as 'Delivered' | 'Dispatched',
+  }))
 
   const submitOrder = () => {
     const value = Number(amount)
+    const parsed = lines
+      .map((line) => ({ product: line.product, bags: Number(line.bags) }))
+      .filter((line) => line.product && Number.isFinite(line.bags) && line.bags > 0)
     if (!customer || !Number.isFinite(value) || value <= 0) {
       setFormError('Enter an amount greater than zero.')
+      return
+    }
+    if (parsed.length === 0) {
+      setFormError('Add at least one product line.')
       return
     }
     setFormError('')
@@ -104,27 +168,72 @@ export function DesktopSales() {
       customer,
       city: orderCity,
       amount: money(value),
-      note: bags,
+      requiredBy: toDisplay(requiredBy),
+      lines: parsed,
     })
-    setBags('')
     setAmount('')
+    setLines([{ product: products[0] ?? '', bags: '10' }])
+    setCreating(false)
     setActiveTab('Orders')
     setPage(1)
+  }
+
+  const saveInvoice = () => {
+    const value = Number(invoiceDraft.amount)
+    if (!invoiceDraft.customer || !Number.isFinite(value) || value <= 0) {
+      setFormError('Enter an invoice amount greater than zero.')
+      return
+    }
+    setFormError('')
+    if (editingInvoiceId) {
+      updateInvoice(editingInvoiceId, {
+        customer: invoiceDraft.customer,
+        city: invoiceDraft.city,
+        orderId: invoiceDraft.orderId.trim() || '—',
+        amount: money(value),
+        status: invoiceDraft.status,
+      })
+    } else {
+      addInvoice({
+        customer: invoiceDraft.customer,
+        city: invoiceDraft.city,
+        orderId: invoiceDraft.orderId,
+        amount: money(value),
+        status: invoiceDraft.status,
+      })
+      setPage(1)
+    }
+    setInvoiceOpen(false)
+    setEditingInvoiceId(null)
   }
 
   return (
     <div>
       <PageHeader
-        title="Sales & Order Management"
-        subtitle="Create, approve, and track B2B coffee orders."
+        title="Sales & Orders"
+        subtitle="Orders, invoices, and delivery challans."
         action={
           <PrimaryButton
             onClick={() => {
-              setActiveTab('Create Order')
+              setFormError('')
+              if (activeTab === 'Invoices') {
+                setEditingInvoiceId(null)
+                setInvoiceDraft({
+                  customer: data.customers[0]?.name ?? '',
+                  city: 'Karachi',
+                  orderId: '',
+                  amount: '',
+                  status: 'Unpaid',
+                })
+                setInvoiceOpen(true)
+                return
+              }
+              setActiveTab('Orders')
+              setCreating(true)
             }}
           >
             <Plus className="h-4 w-4" />
-            New Order
+            {activeTab === 'Invoices' ? 'New Invoice' : 'New Order'}
           </PrimaryButton>
         }
       />
@@ -191,40 +300,61 @@ export function DesktopSales() {
                 {
                   key: 'id',
                   header: 'Order #',
-                  render: (row) => (
-                    <span className="font-semibold text-brand-700">{row.id}</span>
-                  ),
+                  render: (row) => <span className="font-semibold text-brand-700">{row.id}</span>,
                 },
                 { key: 'customer', header: 'Customer', render: (row) => row.customer },
                 { key: 'city', header: 'City', render: (row) => row.city },
+                {
+                  key: 'lines',
+                  header: 'Items',
+                  render: (row) =>
+                    row.lines && row.lines.length > 0
+                      ? row.lines.map((line) => `${line.product} × ${line.bags}`).join(', ')
+                      : '—',
+                },
                 {
                   key: 'amount',
                   header: 'Amount',
                   render: (row) => <span className="font-medium">{row.amount}</span>,
                 },
                 {
-                  key: 'status',
-                  header: 'Status',
-                  render: (row) => <StatusBadge status={row.status} />,
+                  key: 'approval',
+                  header: 'Approval',
+                  render: (row) => <StatusBadge status={approvalLabel(row.status)} />,
                 },
                 {
-                  key: 'date',
-                  header: 'Order Date',
-                  render: (row) => <span className="text-muted">{row.date}</span>,
+                  key: 'dispatch',
+                  header: 'Dispatch',
+                  render: (row) => {
+                    const dispatch = data.dispatches.find((item) => item.orderId === row.id)
+                    if (dispatch) return dispatch.status
+                    if (row.status === 'Dispatched' || row.status === 'Picked' || row.status === 'Delivered') {
+                      return <StatusBadge status={row.status} />
+                    }
+                    return '—'
+                  },
+                },
+                {
+                  key: 'due',
+                  header: 'Required by',
+                  render: (row) => {
+                    const due = orderDue(row)
+                    return <span className="text-muted">{due ? displayDate(due) : '—'}</span>
+                  },
                 },
                 {
                   key: 'actions',
-                  header: 'Actions',
+                  header: '',
                   className: 'w-16',
                   render: (row) => (
                     <RowMenu
                       onEdit={() => {
+                        setFormError('')
                         setEditing(row)
                         setDraft({
                           customer: row.customer,
                           city: row.city,
                           amount: row.amount.replace(/[^\d]/g, ''),
-                          note: row.note ?? '',
                           status: row.status,
                         })
                       }}
@@ -245,75 +375,78 @@ export function DesktopSales() {
               onPage={setPage}
             />
           </>
-        ) : activeTab === 'Create Order' ? (
-          <div className="grid gap-4 p-6 lg:grid-cols-2">
-            <Field label="Customer">
-              <select
-                className={fieldClass}
-                value={customer}
-                onChange={(event) => setCustomer(event.target.value)}
-              >
-                {data.customers.map((item) => (
-                  <option key={item.id}>{item.name}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Deliver to city">
-              <select
-                className={fieldClass}
-                value={orderCity}
-                onChange={(event) => setOrderCity(event.target.value)}
-              >
-                {cities.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Amount (PKR)">
-              <input
-                className={fieldClass}
-                inputMode="numeric"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="485000"
-              />
-            </Field>
-            <label className="text-xs font-medium text-muted lg:col-span-2">
-              Products / bags
-              <textarea
-                rows={4}
-                value={bags}
-                onChange={(event) => setBags(event.target.value)}
-                placeholder="e.g. Ethiopia Yirgacheffe — 20 bags"
-                className="mt-1.5 w-full rounded-lg border border-border px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="lg:col-span-2">
-              {formError ? <p className="mb-3 text-sm text-rose-600">{formError}</p> : null}
-              <PrimaryButton onClick={submitOrder}>Submit Order for Approval</PrimaryButton>
-            </div>
-          </div>
+        ) : activeTab === 'Invoices' ? (
+          <>
+            <DataTable
+              rows={invoicePage.slice}
+              rowKey={(row) => row.id}
+              columns={[
+                {
+                  key: 'id',
+                  header: 'Invoice #',
+                  render: (row) => <span className="font-semibold text-brand-700">{row.id}</span>,
+                },
+                { key: 'orderId', header: 'Order #', render: (row) => row.orderId },
+                { key: 'customer', header: 'Customer', render: (row) => row.customer },
+                { key: 'city', header: 'City', render: (row) => row.city },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  render: (row) => <span className="font-medium">{row.amount}</span>,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (row) => <StatusBadge status={row.status} />,
+                },
+                {
+                  key: 'actions',
+                  header: '',
+                  className: 'w-16',
+                  render: (row) => (
+                    <RowMenu
+                      onEdit={() => {
+                        setFormError('')
+                        setEditingInvoiceId(row.id)
+                        setInvoiceDraft({
+                          customer: row.customer,
+                          city: row.city,
+                          orderId: row.orderId,
+                          amount: row.amount.replace(/[^\d]/g, ''),
+                          status: row.status,
+                        })
+                        setInvoiceOpen(true)
+                      }}
+                      onDelete={() => {
+                        if (window.confirm(`Remove ${row.id}?`)) deleteInvoice(row.id)
+                      }}
+                    />
+                  ),
+                },
+              ]}
+            />
+            <Pagination
+              page={invoicePage.page}
+              pages={invoicePage.pages}
+              from={invoicePage.from}
+              to={invoicePage.to}
+              total={invoicePage.total}
+              onPage={setPage}
+            />
+          </>
         ) : (
           <DataTable
-            rows={data.orders.filter((order) =>
-              activeTab === 'Approvals'
-                ? order.status === 'Pending' || order.status === 'Approved'
-                : order.status === 'Dispatched' ||
-                  order.status === 'Picked' ||
-                  order.status === 'Delivered',
-            )}
+            rows={challans}
             rowKey={(row) => row.id}
             columns={[
               {
                 key: 'id',
-                header: 'Order #',
-                render: (row) => (
-                  <span className="font-semibold text-brand-700">{row.id}</span>
-                ),
+                header: 'Challan #',
+                render: (row) => <span className="font-semibold text-brand-700">{row.id}</span>,
               },
+              { key: 'orderId', header: 'Order #', render: (row) => row.orderId },
               { key: 'customer', header: 'Customer', render: (row) => row.customer },
               { key: 'city', header: 'City', render: (row) => row.city },
-              { key: 'amount', header: 'Amount', render: (row) => row.amount },
               {
                 key: 'status',
                 header: 'Status',
@@ -324,6 +457,89 @@ export function DesktopSales() {
           />
         )}
       </Panel>
+
+      <Modal
+        open={creating}
+        title="New order"
+        onClose={() => setCreating(false)}
+        submitLabel="Submit Order"
+        onSubmit={submitOrder}
+      >
+        {formError ? <p className="text-sm text-rose-600">{formError}</p> : null}
+        <Field label="Customer">
+          <select className={fieldClass} value={customer} onChange={(event) => setCustomer(event.target.value)}>
+            {data.customers.map((item) => (
+              <option key={item.id}>{item.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Deliver to city">
+          <select className={fieldClass} value={orderCity} onChange={(event) => setOrderCity(event.target.value)}>
+            {cities.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Required by">
+          <input
+            type="date"
+            className={fieldClass}
+            value={requiredBy}
+            onChange={(event) => setRequiredBy(event.target.value)}
+          />
+        </Field>
+        <Field label="Amount (PKR)">
+          <input
+            className={fieldClass}
+            inputMode="numeric"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            placeholder="485000"
+          />
+        </Field>
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-muted">Line items</p>
+          {lines.map((line, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <select
+                className={fieldClass}
+                value={line.product}
+                onChange={(event) =>
+                  setLines(lines.map((item, itemIndex) => (itemIndex === index ? { ...item, product: event.target.value } : item)))
+                }
+              >
+                {products.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+              <input
+                className={`${fieldClass} w-24`}
+                inputMode="numeric"
+                value={line.bags}
+                onChange={(event) =>
+                  setLines(lines.map((item, itemIndex) => (itemIndex === index ? { ...item, bags: event.target.value } : item)))
+                }
+                placeholder="Bags"
+              />
+              <button
+                type="button"
+                className="rounded-md p-2 text-muted hover:bg-surface"
+                aria-label="Remove line"
+                onClick={() => setLines(lines.filter((_, itemIndex) => itemIndex !== index))}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="text-sm font-semibold text-brand-700"
+            onClick={() => setLines([...lines, { product: products[0] ?? '', bags: '1' }])}
+          >
+            Add line
+          </button>
+        </div>
+      </Modal>
 
       <Modal
         open={editing !== null}
@@ -342,12 +558,12 @@ export function DesktopSales() {
             customer: draft.customer,
             city: draft.city,
             amount: money(value),
-            note: draft.note,
             status: draft.status,
           })
           setEditing(null)
         }}
       >
+        {formError ? <p className="text-sm text-rose-600">{formError}</p> : null}
         <Field label="Customer">
           <input
             className={fieldClass}
@@ -373,16 +589,75 @@ export function DesktopSales() {
             onChange={(event) => setDraft({ ...draft, amount: event.target.value })}
           />
         </Field>
-        {formError ? <p className="text-sm text-rose-600">{formError}</p> : null}
         <Field label="Status">
           <select
             className={fieldClass}
             value={draft.status}
-            onChange={(event) =>
-              setDraft({ ...draft, status: event.target.value as OrderStatus })
-            }
+            onChange={(event) => setDraft({ ...draft, status: event.target.value as OrderStatus })}
           >
             {statuses.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </Field>
+      </Modal>
+
+      <Modal
+        open={invoiceOpen}
+        title={editingInvoiceId ? `Edit ${editingInvoiceId}` : 'Create invoice'}
+        onClose={() => {
+          setInvoiceOpen(false)
+          setEditingInvoiceId(null)
+        }}
+        submitLabel={editingInvoiceId ? 'Save' : 'Create Invoice'}
+        onSubmit={saveInvoice}
+      >
+        {formError ? <p className="text-sm text-rose-600">{formError}</p> : null}
+        <Field label="Customer">
+          <select
+            className={fieldClass}
+            value={invoiceDraft.customer}
+            onChange={(event) => setInvoiceDraft({ ...invoiceDraft, customer: event.target.value })}
+          >
+            {data.customers.map((item) => (
+              <option key={item.id}>{item.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="City">
+          <select
+            className={fieldClass}
+            value={invoiceDraft.city}
+            onChange={(event) => setInvoiceDraft({ ...invoiceDraft, city: event.target.value })}
+          >
+            {cities.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Order #">
+          <input
+            className={fieldClass}
+            value={invoiceDraft.orderId}
+            onChange={(event) => setInvoiceDraft({ ...invoiceDraft, orderId: event.target.value })}
+          />
+        </Field>
+        <Field label="Amount (PKR)">
+          <input
+            className={fieldClass}
+            value={invoiceDraft.amount}
+            onChange={(event) => setInvoiceDraft({ ...invoiceDraft, amount: event.target.value })}
+          />
+        </Field>
+        <Field label="Status">
+          <select
+            className={fieldClass}
+            value={invoiceDraft.status}
+            onChange={(event) =>
+              setInvoiceDraft({ ...invoiceDraft, status: event.target.value as InvoiceStatus })
+            }
+          >
+            {invoiceStatuses.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>

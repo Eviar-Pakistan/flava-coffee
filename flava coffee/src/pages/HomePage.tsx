@@ -7,7 +7,7 @@ import {
   sparkOrders,
   sparkRevenue,
 } from '../data/mockData'
-import { useOps } from '../store/OpsProvider'
+import { orderTiming, useOps } from '../store/OpsProvider'
 
 export function HomePage() {
   const { data } = useOps()
@@ -35,9 +35,11 @@ export function HomePage() {
           <Card className="p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[11px] font-medium text-muted">Total Revenue</p>
-                <p className="mt-1 text-xl font-bold tracking-tight">PKR 48.6M</p>
-                <p className="mt-1 text-[11px] font-semibold text-emerald-600">+18%</p>
+                <p className="text-[11px] font-medium text-muted">Late orders</p>
+                <p className="mt-1 text-xl font-bold tracking-tight">
+                  {data.orders.filter((order) => orderTiming(order) === 'late').length}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-rose-600">past the required date</p>
               </div>
               <SparkBar data={sparkRevenue} color="#10b981" />
             </div>
@@ -79,7 +81,7 @@ export function HomePage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-ink">{city.city}</p>
                   <p className="mt-0.5 text-[11px] text-muted">
-                    {city.orders} orders · {city.revenue}
+                    {city.orders} orders
                   </p>
                 </div>
                 <SparkLine data={city.spark} />

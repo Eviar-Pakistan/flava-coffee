@@ -28,7 +28,51 @@ import {
 } from '../data/mockData'
 
 const STORAGE_KEY = 'flava-coffee-ops'
-const APP_TODAY = new Date(2025, 3, 15)
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+export function currentDate() {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+function shiftBookDate(value: string) {
+  const match = value.match(/^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})$/)
+  if (!match) return value.includes('2025') ? value.replaceAll('2025', '2026') : value
+  const today = currentDate()
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+  let day = Number(match[1])
+  let month = MONTHS.indexOf(match[2])
+  let year = Number(match[3])
+  if (year < today.getFullYear()) {
+    year = today.getFullYear()
+    month = today.getMonth()
+  }
+  const lastDay = new Date(year, month + 1, 0).getDate()
+  let next = new Date(year, month, Math.min(day, lastDay))
+  if (next > yesterday) {
+    const pastDay = Math.min(day, yesterday.getDate())
+    next = new Date(yesterday.getFullYear(), yesterday.getMonth(), pastDay)
+    if (next > yesterday) next = yesterday
+  }
+  return `${next.getDate()} ${MONTHS[next.getMonth()]} ${next.getFullYear()}`
+}
+
+function migrateDates<T>(value: T): T {
+  if (typeof value === 'string') return shiftBookDate(value) as T
+  if (Array.isArray(value)) return value.map((item) => migrateDates(item)) as T
+  if (value && typeof value === 'object') {
+    const next: Record<string, unknown> = {}
+    for (const [key, child] of Object.entries(value)) next[key] = migrateDates(child)
+    return next as T
+  }
+  return value
+}
+
+export type OrderLine = {
+  product: string
+  bags: number
+}
 
 export type OrderRecord = {
   id: string
@@ -39,6 +83,8 @@ export type OrderRecord = {
   status: OrderStatus
   warehouse?: string
   note?: string
+  requiredBy?: string
+  lines?: OrderLine[]
 }
 
 export type CustomerRecord = (typeof customerList)[number]
@@ -230,20 +276,37 @@ export function stockWarehouseCode(
   )?.code
 }
 
+function hydrateOrders(orders: OrderRecord[]) {
+  const seeded = new Map(
+    [...desktopOrders, ...mobileOrders].map((order) => [order.id, order as OrderRecord]),
+  )
+  return orders.map((order) => {
+    const seed = seeded.get(order.id)
+    if (!seed) return order
+    return {
+      ...order,
+      date: seed.date,
+      requiredBy: seed.requiredBy,
+      status: seed.status,
+    }
+  })
+}
+
 function loadData(): OpsData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return defaultData()
     const parsed = JSON.parse(raw) as unknown
     if (!isOpsData(parsed)) return defaultData()
-    const loaded = {
+    const loaded = migrateDates({
       ...defaultData(),
       ...parsed,
       settings: { ...defaultSettings(), ...parsed.settings },
-    }
+    })
     return {
       ...loaded,
       warehouses: loaded.warehouses.map(normalizeWarehouse),
+      orders: hydrateOrders(loaded.orders),
     }
   } catch {
     return defaultData()
@@ -265,9 +328,7 @@ export function money(amount: number) {
   return `PKR ${Math.round(amount).toLocaleString('en-PK')}`
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-export function displayDate(date = APP_TODAY) {
+export function displayDate(date = currentDate()) {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
 }
 
@@ -277,15 +338,19 @@ export function matchesDateRange(date: string, range: string) {
   const month = MONTHS.indexOf(monthName ?? '')
   if (!day || month < 0 || !year) return true
   const parsed = new Date(Number(year), month, Number(day))
+  const current = currentDate()
   if (range === 'This quarter') {
-    return parsed >= new Date(2025, 3, 1) && parsed <= new Date(2025, 5, 30)
+    const startMonth = Math.floor(current.getMonth() / 3) * 3
+    const start = new Date(current.getFullYear(), startMonth, 1)
+    const end = new Date(current.getFullYear(), startMonth + 3, 0)
+    return parsed >= start && parsed <= end
   }
-  if (range === 'YTD') return parsed.getFullYear() === 2025 && parsed <= APP_TODAY
-  const start = new Date(APP_TODAY)
+  if (range === 'YTD') return parsed.getFullYear() === current.getFullYear() && parsed <= current
+  const start = new Date(current)
   if (range === 'Last 7 days') start.setDate(start.getDate() - 7)
   else if (range === 'Last 30 days') start.setDate(start.getDate() - 30)
   else return true
-  return parsed >= start && parsed <= APP_TODAY
+  return parsed >= start && parsed <= current
 }
 
 const CITY_CODE: Record<string, string> = {
@@ -321,6 +386,41 @@ type OrderInput = {
   amount: string
   note?: string
   status?: OrderStatus
+  requiredBy?: string
+  lines?: OrderLine[]
+}
+
+export function parseDisplayDate(value: string) {
+  const [day, monthName, year] = value.split(' ')
+  const month = MONTHS.indexOf(monthName ?? '')
+  if (!day || month < 0 || !year) return null
+  return new Date(Number(year), month, Number(day))
+}
+
+export function orderDue(order: { date: string; requiredBy?: string }) {
+  if (order.requiredBy) return parseDisplayDate(order.requiredBy)
+  const ordered = parseDisplayDate(order.date)
+  if (!ordered) return null
+  const due = new Date(ordered)
+  due.setDate(due.getDate() + 7)
+  return due
+}
+
+export function orderTiming(
+  order: { date: string; requiredBy?: string; status: string },
+  asOf = currentDate(),
+): 'on-time' | 'late' | 'open' {
+  const due = orderDue(order)
+  if (!due) return 'open'
+  const fulfilled = order.status === 'Delivered' || order.status === 'Invoiced'
+  const ordered = parseDisplayDate(order.date)
+  if (fulfilled) {
+    if (ordered && ordered.getTime() <= due.getTime()) return 'on-time'
+    return 'late'
+  }
+  const endToday = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate())
+  if (endToday.getTime() > due.getTime()) return 'late'
+  return 'open'
 }
 
 type OpsContextValue = {
@@ -394,6 +494,14 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const toastTimer = useRef<number | null>(null)
 
   useEffect(() => {
+    setData((current) => {
+      const migrated = migrateDates(current)
+      const next = { ...migrated, orders: hydrateOrders(migrated.orders) }
+      return JSON.stringify(next) === JSON.stringify(current) ? current : next
+    })
+  }, [])
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
@@ -440,6 +548,8 @@ export function OpsProvider({ children }: { children: ReactNode }) {
           date: displayDate(),
           status: input.status ?? 'Pending',
           note: input.note?.trim() || undefined,
+          requiredBy: input.requiredBy,
+          lines: input.lines,
         }
         setData((current) => ({
           ...current,

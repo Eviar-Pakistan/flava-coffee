@@ -1,81 +1,210 @@
+import { ChevronDown } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { CityPerformanceChart } from '../../components/charts/Charts'
+import { PageHeader, Panel, SelectField, StatCard } from '../../components/desktop/ui'
 import {
-  CityPerformanceChart,
-  OrdersTrendChart,
-} from '../../components/charts/Charts'
-import { StatusBadge } from '../../components/desktop/StatusBadge'
-import { PageHeader, Panel, StatCard } from '../../components/desktop/ui'
-import { cityChartData, ordersTrend } from '../../data/mockData'
-import { useOps } from '../../store/OpsProvider'
+  displayDate,
+  matchesDateRange,
+  orderDue,
+  orderTiming,
+  stockWarehouseCode,
+  useOps,
+  type OrderRecord,
+} from '../../store/OpsProvider'
+
+function lateReason(order: OrderRecord) {
+  const due = orderDue(order)
+  const dueLabel = due ? displayDate(due) : 'the required date'
+  const fulfilled = order.status === 'Delivered' || order.status === 'Invoiced'
+  if (fulfilled) return `${order.status} on ${order.date}, after the required date of ${dueLabel}.`
+  return `Still ${order.status.toLowerCase()}. The required date of ${dueLabel} has passed.`
+}
+
+function onTimeReason(order: OrderRecord) {
+  const due = orderDue(order)
+  const dueLabel = due ? displayDate(due) : 'the required date'
+  return `${order.status} on ${order.date}, by the required date of ${dueLabel}.`
+}
+
+function OrderCountCard({
+  label,
+  value,
+  hint,
+  orders,
+  reason,
+  open,
+  onToggle,
+}: {
+  label: string
+  value: string
+  hint: string
+  orders: OrderRecord[]
+  reason: (order: OrderRecord) => string
+  open: boolean
+  onToggle: () => void
+}) {
+  return (
+    <div className={open ? 'relative z-30 h-full' : 'relative h-full'}>
+      <button
+        type="button"
+        className="flex h-full w-full items-start justify-between gap-3 rounded-xl border border-border bg-white p-5 text-left shadow-sm"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="flex h-full flex-1 flex-col">
+          <span className="block text-sm font-medium text-muted">{label}</span>
+          <span className="mt-2 block text-2xl font-semibold tracking-tight text-ink">{value}</span>
+          <span className="mt-auto block pt-2 text-xs text-muted">{hint}</span>
+        </span>
+        <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-muted transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-xl border border-border bg-white shadow-lg">
+          {orders.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-muted">No orders in this filter.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {orders.map((order) => (
+                <li key={order.id} className="px-4 py-3">
+                  <p className="text-sm font-semibold text-ink">{order.customer}</p>
+                  <p className="text-xs text-muted">
+                    {order.id}
+                    {order.city ? ` · ${order.city}` : ''}
+                  </p>
+                  <p className="mt-1 text-xs text-ink">{reason(order)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 export function DesktopDashboard() {
   const { data } = useOps()
-  const recentOrders = data.orders.slice(0, 5)
+  const [city, setCity] = useState('All Cities')
+  const [warehouse, setWarehouse] = useState('All Warehouses')
+  const [dateRange, setDateRange] = useState('Last 30 days')
+  const [openCard, setOpenCard] = useState<'on-time' | 'late' | null>(null)
+
+  const cities = useMemo(
+    () => Array.from(new Set(data.warehouses.map((item) => item.city))),
+    [data.warehouses],
+  )
+
+  const selectedWarehouse = data.warehouses.find((item) => item.code === warehouse)
+
+  const orders = useMemo(() => {
+    return data.orders.filter((order) => {
+      const matchCity = city === 'All Cities' || order.city === city
+      const matchDate = dateRange === 'All dates' || matchesDateRange(order.date, dateRange)
+      const matchWarehouse =
+        warehouse === 'All Warehouses' ||
+        order.warehouse === warehouse ||
+        order.warehouse === selectedWarehouse?.name ||
+        (!order.warehouse && order.city === selectedWarehouse?.city)
+      return matchCity && matchDate && matchWarehouse
+    })
+  }, [data.orders, city, dateRange, warehouse, selectedWarehouse])
+
+  const sites = data.warehouses.filter((item) => {
+    const matchCity = city === 'All Cities' || item.city === city
+    const matchWarehouse = warehouse === 'All Warehouses' || item.code === warehouse
+    return matchCity && matchWarehouse
+  })
+
+  const onTime = orders.filter((order) => orderTiming(order) === 'on-time')
+  const late = orders.filter((order) => orderTiming(order) === 'late')
+  const pendingDispatches = data.dispatches.filter((item) => {
+    const matchCity =
+      city === 'All Cities' && warehouse === 'All Warehouses'
+        ? true
+        : item.city === (selectedWarehouse?.city ?? city)
+    return item.status !== 'Delivered' && (city === 'All Cities' || matchCity)
+  })
+
+  const bags = data.desktopInventory.reduce((sum, item) => {
+    const code = stockWarehouseCode(item, data.warehouses)
+    return sites.some((site) => site.code === code) ? sum + item.bags : sum
+  }, 0)
+  const capacity = sites.reduce((sum, site) => sum + site.capacityBags, 0)
+  const cityOrders = cities
+    .map((name) => ({
+      city: name,
+      orders: orders.filter((order) => order.city === name).length,
+      revenue: 0,
+    }))
+    .filter((item) => city === 'All Cities' || item.city === city)
 
   return (
     <div>
       <PageHeader
         title="Dashboard"
-        subtitle="Overview of operations across all cities and warehouses."
+        subtitle="Orders fulfilled on time, and the ones that are late."
         meta={
           <span className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-muted">
-            Today, 27 nov 2026
+            Today, {displayDate()}
           </span>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Orders" value="428" trend="+12%" trendUp hint="vs last month" />
-        <StatCard label="Revenue" value="PKR 48.6M" trend="+18%" trendUp hint="vs last month" />
-        <StatCard
-          label="Pending Dispatches"
-          value="16"
-          trend="-36%"
-          trendUp
-          hint="vs last week"
+      <div className="mb-6 flex flex-wrap items-end gap-3">
+        <SelectField
+          label="Date"
+          value={dateRange}
+          onChange={setDateRange}
+          options={['Last 7 days', 'Last 30 days', 'This quarter', 'All dates']}
         />
-        <StatCard label="Warehouse Utilization" value="72%" hint="across 3 warehouses" />
+        <SelectField
+          label="City"
+          value={city}
+          onChange={setCity}
+          options={['All Cities', ...cities]}
+        />
+        <SelectField
+          label="Warehouse"
+          value={warehouse}
+          onChange={setWarehouse}
+          options={['All Warehouses', ...data.warehouses.map((item) => item.code)]}
+        />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Panel className="p-5 xl:col-span-1">
-          <h2 className="text-sm font-semibold text-ink">City Performance</h2>
-          <p className="mt-1 text-xs text-muted">Orders vs revenue by city</p>
-          <div className="mt-4">
-            <CityPerformanceChart data={cityChartData} />
-          </div>
-        </Panel>
-
-        <Panel className="p-5 xl:col-span-1">
-          <h2 className="text-sm font-semibold text-ink">Orders Trend</h2>
-          <p className="mt-1 text-xs text-muted">Total orders Nov–Apr</p>
-          <div className="mt-4">
-            <OrdersTrendChart data={ordersTrend} />
-          </div>
-        </Panel>
-
-        <Panel className="xl:col-span-1">
-          <div className="border-b border-border px-5 py-4">
-            <h2 className="text-sm font-semibold text-ink">Recent Orders</h2>
-            <p className="mt-1 text-xs text-muted">Latest activity across cities</p>
-          </div>
-          <ul className="divide-y divide-border">
-            {recentOrders.map((order) => (
-              <li
-                key={order.id}
-                className="flex items-center justify-between gap-3 px-5 py-3.5"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">{order.id}</p>
-                  <p className="truncate text-xs text-muted">
-                    {order.customer} · {order.city}
-                  </p>
-                </div>
-                <StatusBadge status={order.status} />
-              </li>
-            ))}
-          </ul>
-        </Panel>
+      <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Total Orders" value={String(orders.length)} hint="in this filter" />
+        <OrderCountCard
+          label="On time"
+          value={String(onTime.length)}
+          hint="delivered by the required date"
+          orders={onTime}
+          reason={onTimeReason}
+          open={openCard === 'on-time'}
+          onToggle={() => setOpenCard((current) => (current === 'on-time' ? null : 'on-time'))}
+        />
+        <OrderCountCard
+          label="Late"
+          value={String(late.length)}
+          hint="missed the required date"
+          orders={late}
+          reason={lateReason}
+          open={openCard === 'late'}
+          onToggle={() => setOpenCard((current) => (current === 'late' ? null : 'late'))}
+        />
+        <StatCard
+          label="Warehouse Utilization"
+          value={capacity > 0 ? `${Math.round((bags / capacity) * 100)}%` : '0%'}
+          hint={pendingDispatches.length ? `${pendingDispatches.length} dispatches still open` : 'no open dispatches'}
+        />
       </div>
+
+      <Panel className="mt-6 p-5">
+        <h2 className="text-sm font-semibold text-ink">Orders by city</h2>
+        <p className="mt-1 text-xs text-muted">Orders in the current filter</p>
+        <div className="mt-4">
+          <CityPerformanceChart data={cityOrders} />
+        </div>
+      </Panel>
     </div>
   )
 }

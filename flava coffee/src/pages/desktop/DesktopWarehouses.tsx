@@ -28,7 +28,7 @@ function fillPercent(bags: number, capacity: number) {
   return Math.min(100, (bags / capacity) * 100)
 }
 
-const tabs = ['All Warehouses', 'Inventory', 'Capacity', 'Operators']
+const tabs = ['All Warehouses', 'Inventory']
 
 export function DesktopWarehouses() {
   const { data, addWarehouse, updateWarehouse, deleteWarehouse, addWarehouseStock } = useOps()

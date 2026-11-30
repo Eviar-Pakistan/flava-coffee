@@ -10,7 +10,6 @@ import { DesktopLayout } from './components/desktop/DesktopLayout'
 import { MobileLayout } from './components/mobile/MobileLayout'
 import { useIsDesktop } from './hooks/useIsDesktop'
 import { CustomersPage } from './pages/CustomersPage'
-import { DesktopBilling } from './pages/desktop/DesktopBilling'
 import { DesktopCustomers } from './pages/desktop/DesktopCustomers'
 import { DesktopDashboard } from './pages/desktop/DesktopDashboard'
 import { DesktopInventory } from './pages/desktop/DesktopInventory'
@@ -41,7 +40,7 @@ function DesktopApp() {
           <Route path="inventory" element={<DesktopInventory />} />
           <Route path="warehouses" element={<DesktopWarehouses />} />
           <Route path="customers" element={<DesktopCustomers />} />
-          <Route path="billing" element={<DesktopBilling />} />
+          <Route path="billing" element={<Navigate to="/sales" replace />} />
           <Route path="reports" element={<DesktopReports />} />
           <Route path="users" element={<DesktopUsers />} />
           <Route path="settings" element={<DesktopSettings />} />

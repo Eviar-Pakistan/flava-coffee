@@ -1,17 +1,14 @@
-import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { StatusBadge } from '../../components/desktop/StatusBadge'
 import {
   DataTable,
   PageHeader,
-  Pagination,
   Panel,
   PrimaryButton,
   SearchInput,
   SelectField,
   Tabs,
 } from '../../components/desktop/ui'
-import { paginate, stockWarehouseCode, useOps, type WarehouseRecord } from '../../store/OpsProvider'
+import { stockWarehouseCode, useOps, type WarehouseRecord } from '../../store/OpsProvider'
 import { fieldClass } from '../../components/Modal'
 
 function warehouseForStock(
@@ -20,6 +17,95 @@ function warehouseForStock(
 ) {
   const code = stockWarehouseCode(item, warehouses)
   return warehouses.find((warehouse) => warehouse.code === code)
+}
+
+function cellTone(status: string) {
+  if (status === 'Low Stock') return 'bg-amber-50 text-amber-950'
+  if (status === 'Out of Stock') return 'bg-rose-50 text-rose-800'
+  return 'bg-emerald-50 text-emerald-950'
+}
+
+function InventoryGrid({
+  rows,
+  warehouses,
+}: {
+  rows: {
+    product: string
+    sku: string
+    bags: number
+    available: number
+    status: string
+    location: string
+    warehouseCode?: string
+  }[]
+  warehouses: WarehouseRecord[]
+}) {
+  const products = Array.from(new Set(rows.map((row) => row.product)))
+  return (
+    <div className="overflow-x-auto">
+      <p className="px-4 pt-4 text-sm text-muted">
+        The large number is bags free to sell. The line under it is every bag in that warehouse. Green is in stock, amber is low.
+      </p>
+      <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+        <thead>
+          <tr className="border-b border-border bg-slate-50/80">
+            <th className="sticky left-0 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+              Product
+            </th>
+            {warehouses.map((site) => (
+              <th
+                key={site.code}
+                className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted"
+              >
+                {site.name}
+                <span className="mt-0.5 block font-normal normal-case">{site.code}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {products.length === 0 ? (
+            <tr>
+              <td
+                colSpan={warehouses.length + 1}
+                className="px-4 py-10 text-center text-sm text-muted"
+              >
+                Nothing matches these filters.
+              </td>
+            </tr>
+          ) : (
+            products.map((product) => (
+              <tr key={product} className="border-b border-border">
+                <th className="sticky left-0 bg-white px-4 py-3 text-left font-semibold text-ink">
+                  {product}
+                </th>
+                {warehouses.map((site) => {
+                  const stock = rows.find(
+                    (row) => row.product === product && stockWarehouseCode(row, warehouses) === site.code,
+                  )
+                  if (!stock) {
+                    return (
+                      <td key={site.code} className="px-4 py-3 text-muted">
+                        —
+                      </td>
+                    )
+                  }
+                  return (
+                    <td key={site.code} className="px-4 py-3">
+                      <div className={`inline-block rounded-lg px-3 py-2 ${cellTone(stock.status)}`}>
+                        <p className="text-base font-semibold">{stock.available} available</p>
+                        <p className="text-[11px]">{stock.bags} in stock</p>
+                      </div>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 const tabs = ['Inventory', 'Stock Transfer', 'Inbound Log', 'Outbound Log']
@@ -31,7 +117,6 @@ export function DesktopInventory() {
   const [warehouse, setWarehouse] = useState('All Warehouses')
   const [category, setCategory] = useState('All Categories')
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState(1)
   const [fromWarehouse, setFromWarehouse] = useState('Karachi (KHI)')
   const [toWarehouse, setToWarehouse] = useState('Lahore (LHE)')
   const [product, setProduct] = useState(desktopInventory[0]?.product ?? '')
@@ -52,21 +137,14 @@ export function DesktopInventory() {
     })
   }, [desktopInventory, data.warehouses, warehouse, category, query])
 
-  const paged = paginate(filtered, page)
   const locations = Array.from(new Set(desktopInventory.map((item) => item.location)))
   const products = Array.from(new Set(desktopInventory.map((item) => item.product)))
 
   return (
     <div>
       <PageHeader
-        title="Warehouse & Inventory"
+        title="Inventory"
         subtitle="Monitor stock levels, transfers, and warehouse movements."
-        action={
-          <PrimaryButton onClick={() => setActiveTab('Stock Transfer')}>
-            <Plus className="h-4 w-4" />
-            Stock Transfer
-          </PrimaryButton>
-        }
       />
 
       <Panel>
@@ -82,10 +160,7 @@ export function DesktopInventory() {
                 <select
                   className={fieldClass}
                   value={warehouse}
-                  onChange={(event) => {
-                    setWarehouse(event.target.value)
-                    setPage(1)
-                  }}
+                  onChange={(event) => setWarehouse(event.target.value)}
                 >
                   <option value="All Warehouses">All Warehouses</option>
                   {data.warehouses.map((item) => (
@@ -111,64 +186,13 @@ export function DesktopInventory() {
               </div>
             </div>
 
-            <DataTable
-              rows={paged.slice}
-              rowKey={(row) => `${row.sku}-${row.location}`}
-              columns={[
-                {
-                  key: 'product',
-                  header: 'Product',
-                  render: (row) => <span className="font-semibold">{row.product}</span>,
-                },
-                {
-                  key: 'sku',
-                  header: 'SKU',
-                  render: (row) => (
-                    <span className="font-mono text-xs text-muted">{row.sku}</span>
-                  ),
-                },
-                { key: 'category', header: 'Category', render: (row) => row.category },
-                { key: 'bags', header: 'Bags in Stock', render: (row) => row.bags },
-                { key: 'reserved', header: 'Reserved', render: (row) => row.reserved },
-                {
-                  key: 'available',
-                  header: 'Available',
-                  render: (row) => <span className="font-semibold">{row.available}</span>,
-                },
-                {
-                  key: 'status',
-                  header: 'Status',
-                  render: (row) => <StatusBadge status={row.status} />,
-                },
-                {
-                  key: 'warehouse',
-                  header: 'Warehouse',
-                  render: (row) => {
-                    const warehouse = warehouseForStock(row, data.warehouses)
-                    return (
-                      <div>
-                        <p className="font-medium">{warehouse?.name ?? row.location}</p>
-                        {warehouse ? (
-                          <p className="text-xs text-muted">{warehouse.code}</p>
-                        ) : null}
-                      </div>
-                    )
-                  },
-                },
-                {
-                  key: 'location',
-                  header: 'Location',
-                  render: (row) => <span className="text-muted">{row.location}</span>,
-                },
-              ]}
-            />
-            <Pagination
-              page={paged.page}
-              pages={paged.pages}
-              from={paged.from}
-              to={paged.to}
-              total={paged.total}
-              onPage={setPage}
+            <InventoryGrid
+              rows={filtered}
+              warehouses={
+                warehouse === 'All Warehouses'
+                  ? data.warehouses
+                  : data.warehouses.filter((item) => item.code === warehouse)
+              }
             />
           </>
         ) : activeTab === 'Stock Transfer' ? (
@@ -218,7 +242,6 @@ export function DesktopInventory() {
                     setWarehouse('All Warehouses')
                     setCategory('All Categories')
                     setQuery('')
-                    setPage(1)
                     setActiveTab('Inventory')
                   }
                 }}
