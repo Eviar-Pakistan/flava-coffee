@@ -1,7 +1,9 @@
 import { ChevronDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { CityPerformanceChart } from '../../components/charts/Charts'
+import { CityPerformanceChart, OrdersTrendChart } from '../../components/charts/Charts'
+import { StatusBadge } from '../../components/desktop/StatusBadge'
 import { PageHeader, Panel, SelectField, StatCard } from '../../components/desktop/ui'
+import { ordersTrend } from '../../data/mockData'
 import {
   displayDate,
   matchesDateRange,
@@ -196,6 +198,35 @@ export function DesktopDashboard() {
           value={capacity > 0 ? `${Math.round((bags / capacity) * 100)}%` : '0%'}
           hint={pendingDispatches.length ? `${pendingDispatches.length} dispatches still open` : 'no open dispatches'}
         />
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <Panel className="p-5">
+          <h2 className="text-sm font-semibold text-ink">Orders Trend</h2>
+          <p className="mt-1 text-xs text-muted">Total orders Nov–Apr</p>
+          <div className="mt-4">
+            <OrdersTrendChart data={ordersTrend} />
+          </div>
+        </Panel>
+        <Panel>
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="text-sm font-semibold text-ink">Recent Orders</h2>
+            <p className="mt-1 text-xs text-muted">Latest activity across cities</p>
+          </div>
+          <ul className="divide-y divide-border">
+            {data.orders.slice(0, 5).map((order) => (
+              <li key={order.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">{order.id}</p>
+                  <p className="truncate text-xs text-muted">
+                    {order.customer} · {order.city}
+                  </p>
+                </div>
+                <StatusBadge status={order.status} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
 
       <Panel className="mt-6 p-5">
